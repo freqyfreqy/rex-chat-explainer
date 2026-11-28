@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>How rex-chat works — the short version</title>
+<style>
+  :root{
+    --bg:#1b1f27; --panel:#232833; --panel2:#2a3040; --line:#3a4150;
+    --fg:#e3e6ec; --dim:#9aa2b1; --faint:#7c8496;
+    --cream:#ecebe4; --ink:#1b1e24;
+    --green:#4ade80; --amber:#fbbf24; --blue:#7dd3fc; --purple:#a78bfa;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);
+    font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased;
+    padding:0 20px 80px;
+  }
+  main{max-width:720px;margin:0 auto}
+  header{padding:52px 0 8px}
+  .kicker{
+    font:600 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+    color:var(--faint);margin-bottom:16px;
+  }
+  h1{font-size:34px;line-height:1.18;letter-spacing:-.02em;margin:0 0 14px;font-weight:700}
+  .lede{font-size:18.5px;color:var(--dim);margin:0 0 8px}
+  h2{
+    font-size:21px;line-height:1.3;margin:52px 0 12px;font-weight:650;letter-spacing:-.01em;
+    display:flex;gap:12px;align-items:baseline;
+  }
+  h2 .n{
+    font:600 13px/1 var(--mono);color:var(--faint);
+    border:1px solid var(--line);border-radius:999px;padding:5px 9px;flex:0 0 auto;
+  }
+  p{margin:0 0 16px;color:#cfd4de}
+  em{color:var(--fg);font-style:normal;background:#2b3140;border-radius:4px;padding:1px 5px}
+  code{font:14.5px var(--mono);background:#2b3140;border-radius:5px;padding:2px 6px;color:#eaeef6}
+  strong{color:#fff;font-weight:650}
+
+  /* ---------- figures ---------- */
+  .fig{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin:22px 0 26px;
+  }
+  .fig figcaption{
+    font-size:13.5px;color:var(--faint);margin-top:14px;padding-top:12px;
+    border-top:1px solid #2d3340;line-height:1.5;
+  }
+  .node{
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;
+  }
+  .node .t{font-weight:650;font-size:15px;color:#fff;display:flex;align-items:center;gap:8px}
+  .node .s{font-size:13.5px;color:var(--dim);margin-top:3px;line-height:1.45}
+  .node.mono .s{font-family:var(--mono);font-size:13px}
+  .tag{
+    font:600 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;
+    color:#0f1218;background:var(--amber);border-radius:999px;padding:4px 7px;
+  }
+  .tag.green{background:var(--green)}
+  .tag.blue{background:var(--blue)}
+  .tag.plain{background:transparent;color:var(--faint);border:1px solid var(--line);padding:3px 6px}
+
+  .split{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+  .split .mid{color:var(--faint);font:12px var(--mono);text-align:center;line-height:1.3}
+  .split .mid .a{font-size:18px;display:block;color:var(--dim)}
+
+  .chain{display:flex;flex-direction:column;gap:0}
+  .step{display:flex;flex-direction:column;gap:0}
+  .down{
+    display:flex;align-items:center;gap:10px;padding:9px 4px;color:var(--faint);
+    font:12.5px var(--mono);
+  }
+  .down:before{content:"↓";font-size:15px;color:#5b6478}
+  .bubble-user{
+    align-self:flex-end;background:var(--cream);color:var(--ink);border-radius:14px;
+    padding:8px 13px;font-size:15px;max-width:80%;
+  }
+  .bubble-bot{
+    background:none;font:14px/1.5 var(--mono);color:#d3d9e4;padding:2px 0;
+  }
+
+  .codeblock{
+    background:#171b22;border:1px solid var(--line);border-radius:12px;
+    padding:14px 16px;margin:18px 0;font:13.5px/1.75 var(--mono);overflow-x:auto;
+    white-space:pre;color:#c8cfdb;
+  }
+  .codeblock .mark{color:var(--amber)}
+  .codeblock .ans{color:#e8ecf2}
+  .codeblock .cmt{color:#5f6a7d}
+
+  .callout{
+    border-left:3px solid var(--purple);background:#242436;border-radius:0 12px 12px 0;
+    padding:14px 16px;margin:20px 0;font-size:16px;color:#d5d7e4;
+  }
+  ul{margin:0 0 16px;padding-left:22px}
+  li{margin:0 0 10px;color:#cfd4de}
+  li::marker{color:var(--faint)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .card h3{margin:0 0 6px;font-size:15.5px;font-weight:650;color:#fff}
+  .card p{margin:0;font-size:15px;color:var(--dim)}
+  footer{
+    margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+    color:var(--faint);font-size:13.5px;
+  }
+  a{color:#9ecbff;text-decoration:none;border-bottom:1px solid #3d5a7a}
+  @media (max-width:560px){
+    body{font-size:16.5px;padding:0 16px 64px}
+    h1{font-size:28px}
+    h2{font-size:19.5px;margin-top:44px}
+    .split{grid-template-columns:1fr;gap:8px}
+    .split .mid .a{display:none}
+    .split .mid{text-align:left}
+    .grid2{grid-template-columns:1fr}
+    .lede{font-size:17.5px}
+    .codeblock{font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">rex-chat · how it works</div>
+  <h1>The chat window is a reader and a typist.</h1>
+  <p class="lede">It looks like the terminal became a chat app. It didn't. Something is reading the terminal's text and typing on its keyboard.</p>
+</header>
+
+<h2><span class="n">1</span> The program runs on your Mac, not in the window</h2>
+<p>A terminal multiplexer (Rex, tmux) runs programs <strong>on a computer</strong> and keeps them alive. Close the window, the program keeps running. Open it again, the screen is still there.</p>
+
+<figure class="fig">
+  <div class="split">
+    <div class="node">
+      <div class="t">Your phone, laptop, any screen</div>
+      <div class="s">Just a window. Nothing is stored here.</div>
+    </div>
+    <div class="mid"><span class="a">⇄</span>look &amp; type</div>
+    <div class="node mono">
+      <div class="t">Your Mac <span class="tag green">always on</span></div>
+      <div class="s">opencode — running, waiting for input<br>…and its screen text</div>
+    </div>
+  </div>
+  <figcaption>The window can open and close freely. The program and its screen text never move.</figcaption>
+</figure>
+
+<h2><span class="n">2</span> The app does exactly two things</h2>
+<p>Send a message: it <strong>types into the terminal and presses Enter</strong>. Receive a reply: it <strong>reads the text that appeared on the terminal's screen</strong>. That's the whole conversation.</p>
+
+<figure class="fig">
+  <div class="chain">
+    <div class="bubble-user">say hello in five words</div>
+    <div class="down">app types this into the terminal, then Enter</div>
+    <div class="node mono">
+      <div class="t">the real program</div>
+      <div class="s">$ opencode run -- "say hello in five words"</div>
+    </div>
+    <div class="down">program prints its answer to the screen</div>
+    <div class="node mono">
+      <div class="t">the terminal screen</div>
+      <div class="s">Hello, nice to meet you!</div>
+    </div>
+    <div class="down">app reads the screen, shows it as a message</div>
+    <div class="bubble-bot">Hello, nice to meet you!</div>
+  </div>
+  <figcaption>Nothing is sent to an AI from the chat window. It only writes to, and reads from, a terminal that was already there.</figcaption>
+</figure>
+
+<h2><span class="n">3</span> Where one answer begins and ends</h2>
+<p>A terminal is one long river of text. It has no idea what a "message" is. So the app makes its own boundaries: it prints a start line, runs your command, then prints an end line.</p>
+
+<div class="codeblock"><span class="mark">@@RC-530d-S@@</span>   <span class="cmt">← app prints this</span>
+<span class="ans">Hello, nice to meet you!</span>
+<span class="mark">@@RC-530d-E@@</span>   <span class="cmt">← app prints this</span></div>
+
+<p>Everything between the two lines becomes one chat bubble. The app also knows the answer is finished when the second line shows up.</p>
+
+<div class="callout">That's the trick. No special protocol, no streaming API. Two marker lines and a text read.</div>
+
+<h2><span class="n">4</span> Why your phone shows the same chat</h2>
+<p>The conversation isn't saved in the browser. It <em>is</em> the terminal's screen text on your Mac.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h3>Close the app</h3>
+    <p>Nothing lost. The program never stopped, so its screen text is still there.</p>
+  </div>
+  <div class="card">
+    <h3>Open it somewhere else</h3>
+    <p>The new device asks for the same screen text and shows the same conversation.</p>
+  </div>
+</div>
+
+<h2><span class="n">5</span> What it is not</h2>
+<ul>
+  <li><strong>Not an AI feature.</strong> It's text read off a screen, cut between two marker lines.</li>
+  <li><strong>Not universal.</strong> It works when a program prints line by line. Programs that redraw the whole screen (Claude Code, the Hermes TUI) read badly, because their screen only shows the latest frame.</li>
+  <li><strong>Not new.</strong> tmux could always send keys and dump the screen. The only modern part is that Rex keeps this state on a server with a clean API, so any device can join.</li>
+</ul>
+
+<div class="callout">
+  The general idea worth keeping: <strong>any long-running program whose output you can read can be dressed up as a chat.</strong> The chat window is just a nicer view of something that was already running.
+</div>
+
+<footer>
+  Made while building <code>~/repos/rex-chat</code> — a chat UI over Rex sessions. Diagrams are plain HTML, so this page works offline.
+</footer>
+
+</main>
+</body>
+</html>
